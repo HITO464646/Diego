@@ -72,7 +72,7 @@ export class World {
     // suelo y calles
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x4a7a3c }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; sc.add(ground);
-    const roadTex = tex(64, 64, (c, w, h) => { c.fillStyle = '#3a3c40'; c.fillRect(0, 0, w, h); c.fillStyle = '#d8d8c0'; c.fillRect(w / 2 - 1, 0, 2, h / 2 - 8); c.fillStyle = 'rgba(255,255,255,0.05)'; for (let i = 0; i < 80; i++) c.fillRect(Math.random() * w, Math.random() * h, 2, 2); });
+    const roadTex = tex(64, 64, (c, w, h) => { c.fillStyle = '#3a3c40'; c.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { const v = 45 + Math.random() * 25; c.fillStyle = `rgb(${v},${v},${v + 3})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } c.fillStyle = '#d8d8c0'; c.fillRect(w / 2 - 1, 0, 2, h / 2 - 8); c.fillStyle = 'rgba(255,255,255,0.05)'; for (let i = 0; i < 80; i++) c.fillRect(Math.random() * w, Math.random() * h, 2, 2); });
     const L = (NB + 1.5) * PITCH * 2 + 150;
     const roadV = roadTex.clone(); roadV.needsUpdate = true; roadV.repeat.set(1, L / 16);
     const roadH = roadTex.clone(); roadH.needsUpdate = true; roadH.repeat.set(1, L / 16);

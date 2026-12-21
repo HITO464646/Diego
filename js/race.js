@@ -5,6 +5,8 @@ import { buildTrackScene, drawMinimap } from './trackview.js';
 import { CarPhys, CAR_SPECS, ASSIST_PRESETS } from './carphys.js';
 import { AIDriver } from './ai.js';
 import { buildCar, buildCockpit, drawDash } from './carmodel.js';
+import { PitCrew } from './pitcrew.js';
+import { makeEnv } from './carmodel.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
 import { UI } from './ui.js';
@@ -24,6 +26,7 @@ export class Race {
     this.track = new Track(cfg.trackId, !!cfg.rev);
     const q = S.settings.quality;
     this.scene = buildTrackScene(this.track, q);
+    this.scene.environment = makeEnv(); this.scene.environmentIntensity = 0.9;
     this.camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.08, 3500);
     this.rear = new THREE.PerspectiveCamera(48, 3.2, 0.1, 1500);
     this.R = rng((Date.now() & 0xffff) + 11);
@@ -93,8 +96,16 @@ export class Race {
     this.scene.add(mk);
     // conos de pit del equipo (decoración): mecánicos
     for (let i = 0; i < PIT.boxes; i++) {
-      const p = t.point(((t.pitBoxU(i) % t.length) + t.length) % t.length, PIT.P + PIT.halfW + 1.2);
-      const crew = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 1.5, 8), new THREE.MeshLambertMaterial({ color: i === pBox ? 0x20e060 : 0xdd5533 }));
+      const uu = ((t.pitBoxU(i) % t.length) + t.length) % t.length;
+      if (i === pBox) {
+        const idle = [];
+        for (let k = 0; k < 6; k++) { const q = t.point((uu + (k - 2.5) * 1.15 + t.length) % t.length, PIT.P + PIT.halfW + 1.9); idle.push([q.x, q.z]); }
+        this.crew = new PitCrew(this.scene, idle, new THREE.Color(this.player.color).getHex());
+        const q = t.point(uu, PIT.P); this.crew.placeIdle(q.x, q.z);
+        continue;
+      }
+      const p = t.point(uu, PIT.P + PIT.halfW + 1.2);
+      const crew = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 1.5, 8), new THREE.MeshLambertMaterial({ color: 0xdd5533 }));
       crew.position.set(p.x, 0.75, p.z); this.scene.add(crew);
     }
     if (this.kind === 'practice' || this.kind === 'qualy') {
@@ -131,6 +142,12 @@ export class Race {
     let steps = 0;
     while (this.acc >= DT && steps < 12) { this.acc -= DT; steps++; this.step(DT); }
     this.msgT -= dt; if (this.msgT < 0 && this.msg) { this.msg = ''; document.getElementById('r-msg').textContent = ''; }
+    if (this.crew && this.crew.active) {
+      this.crew.update(dt); this.player.model.lift = this.crew.lift;
+      const st = this.crew.stage, tx = { subir: '🛠 Elevando el auto…', servicio: this.pitPlan.tyres && this.pitPlan.fuel ? '🛠 Neumáticos y combustible…' : this.pitPlan.tyres ? '🛠 Cambiando neumáticos…' : '🛠 Cargando combustible…', listo: '✅ Listo, el equipo se retira', bajando: '⬇ Bajando el auto…' }[st];
+      if (tx && tx !== this.pitMsgStage) { this.pitMsgStage = tx; this.message(tx, 30, st === 'listo' || st === 'bajando' ? '#4dff88' : '#ffd400'); }
+      if (this.crew.done) this.endPitService();
+    }
     this.updateVisuals(dt);
     this.hudT += dt; if (this.hudT > 0.07) { this.hudT = 0; this.updateHud(); }
   }
@@ -289,27 +306,16 @@ export class Race {
     });
   }
   runPitService() {
-    const p = this.pitPlan; this.pitState = 'stopped';
-    const order = p.tyres ? ['↖ DEL IZQ', '↗ DEL DER', '↙ TRAS IZQ', '↘ TRAS DER'] : [];
-    let i = 0; const t0 = performance.now();
-    const fuelTime = p.fuel / 3.2;
-    const render = () => {
-      const el = (performance.now() - t0) / 1000;
-      const nuts = order.map((n, k) => `<button class="nut ${k < i ? 'done' : k === i ? 'next' : ''}" data-act="${k === i ? 'nut' : ''}">${k < i ? '✔' : n}</button>`).join('');
-      const fuelP = p.fuel ? clamp(el / fuelTime, 0, 1) : 1;
-      UI.pit(`<h2>¡Toca las ruedas en orden!</h2><div class="wheelgrid">${nuts || '<p>Sin cambio de neumáticos</p>'}</div>
-        <p>Combustible +${Math.round(p.fuel * fuelP)} L</p><div class="progress"><i style="width:${fuelP * 100}%"></i></div><p style="text-align:center">${el.toFixed(1)} s</p>`, (a) => { if (a === 'nut') { i++; Sound.click(); render(); } });
-      if (this.pitTick) clearTimeout(this.pitTick);
-      if (i >= order.length && fuelP >= 1 && el > 1.5) return this.endPitService();
-      this.pitTick = setTimeout(() => { if (this.pitState === 'stopped') render(); }, 120);
-    };
-    render();
+    const p = this.pitPlan; this.pitState = 'stopped'; UI.pitClose();
+    this.crew.start(this.player.model, this.player.phys, p);
+    this.pitMsgStage = '';
+    this.message('🛠 ¡Parada en boxes!', 30, '#ffd400');
   }
   endPitService() {
     const ph = this.player.phys, p = this.pitPlan;
     if (p.tyres) ph.wear = 0; ph.fuel = Math.min(100, ph.fuel + p.fuel); ph.damage = Math.max(0, ph.damage - 0.5);
     this.player.pitStops++; this.pitRequest = false; this.pitState = 'done';
-    UI.pitClose(); this.message('¡LISTO! Sal con limitador', 2.5, '#4dff88'); Sound.good();
+    UI.pitClose(); this.message('¡LISTO! Sal con limitador', 2.5, '#4dff88'); Sound.good(); this.player.model.lift = 0;
     setTimeout(() => { if (this.pitState === 'done') this.pitState = null; }, 6000);
   }
 
@@ -410,6 +416,8 @@ export class Race {
     const sh = this.shake * 0.04;
     if (this.camMode === 'cockpit' || this.camMode === 'hood') {
       const eye = this.camMode === 'cockpit' ? m.eye.clone() : new THREE.Vector3(0.9, 1.22, 0);
+      // movimiento de cabeza por fuerzas G (frenada/curva) para dar sensación de peso
+      if (this.camMode === 'cockpit') { eye.x += clamp(ph.ax * 0.0009, -0.05, 0.05); eye.z += clamp(ph.ay * 0.0007, -0.05, 0.05); eye.y -= clamp(Math.abs(ph.ay) * 0.0004, 0, 0.02); }
       const wp = m.body.localToWorld(eye);
       cam.position.copy(wp);
       const q = new THREE.Quaternion();
@@ -420,7 +428,13 @@ export class Race {
       const e = new THREE.Euler((Math.random() - 0.5) * sh, this.lookYaw + (Math.random() - 0.5) * sh, 0, 'YXZ');
       q.multiply(new THREE.Quaternion().setFromEuler(e));
       cam.quaternion.copy(q);
-      cam.fov = lerp(cam.fov, 66 + clamp(ph.speed / 80, 0, 1) * 8, Math.min(1, dt * 3)); cam.updateProjectionMatrix();
+      cam.fov = lerp(cam.fov, 72 + clamp(ph.speed / 80, 0, 1) * 8, Math.min(1, dt * 3)); cam.updateProjectionMatrix();
+    } else if (this.crew && this.crew.active) {
+      // cámara de boxes: desde delante-izquierda del auto para ver al equipo
+      const cr = this.crew, w = cr.toW(5.2, -8.2);
+      cam.position.set(w[0], 3.0, w[1]);
+      cam.lookAt(...(() => { const l = cr.toW(0.4, 0.3); return [l[0], 0.5, l[1]]; })());
+      cam.fov = 66; cam.updateProjectionMatrix();
     } else {
       const f = ph.fwd;
       const dist = 7.5;

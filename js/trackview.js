@@ -1,7 +1,7 @@
 // Construcción visual de un circuito (asfalto, pianos, barreras, boxes, tribunas, árboles, cielo).
 import * as THREE from './vendor/three.module.js';
 import { PIT } from './track.js';
-import { rng } from './util.js';
+import { rng, paintNoise } from './util.js';
 
 function canvasTex(w, h, draw, repeat = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -89,21 +89,29 @@ export function buildTrackScene(track, quality = 1) {
 
   const R = rng(7 + track.n);
   // suelo
-  const grassTex = canvasTex(128, 128, (c, w, h) => {
-    c.fillStyle = '#4c7a3a'; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 900; i++) { c.fillStyle = `rgba(${40 + R() * 40},${90 + R() * 50},${30 + R() * 30},0.5)`; c.fillRect(R() * w, R() * h, 2, 2); }
+  const grassTex = canvasTex(256, 256, (c, w, h) => {
+    paintNoise(c, w, h, 11, (u, v, a1, a2, a3) => {
+      const k = 0.55 + 0.25 * a1 + 0.22 * a2 + 0.2 * (a3 - 0.5);
+      return [58 * k + 14, 112 * k + 16, 44 * k + 8];
+    });
+    for (let i = 0; i < 900; i++) { c.fillStyle = `rgba(${30 + R() * 40},${100 + R() * 60},${20 + R() * 30},0.35)`; c.fillRect(R() * w, R() * h, 1, 2 + R() * 2); }
   });
-  grassTex.repeat.set(400, 400);
+  grassTex.repeat.set(300, 300); grassTex.anisotropy = 8;
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshLambertMaterial({ map: grassTex }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.05;
   scene.add(ground);
 
-  const asphalt = canvasTex(256, 256, (c, w, h) => {
-    c.fillStyle = '#34363a'; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2500; i++) { const v = 40 + R() * 40; c.fillStyle = `rgb(${v},${v},${v + 3})`; c.fillRect(R() * w, R() * h, 2, 2); }
-    c.fillStyle = 'rgba(20,20,22,0.35)'; c.fillRect(w * 0.22, 0, w * 0.14, h); c.fillRect(w * 0.62, 0, w * 0.14, h);
-    c.fillStyle = '#e8e8e8'; c.fillRect(2, 0, 5, h); c.fillRect(w - 7, 0, 5, h);
+  const asphalt = canvasTex(512, 512, (c, w, h) => {
+    paintNoise(c, w, h, 21, (u, v, a1, a2, a3) => {
+      const lane = (u > 0.2 && u < 0.38) || (u > 0.62 && u < 0.8) ? 0.82 : 1;   // goma en la trazada
+      const g = (46 + 18 * a2 + 10 * a1 + 30 * (a3 - 0.5)) * lane;
+      return [g, g, g + 3];
+    });
+    c.strokeStyle = 'rgba(15,15,18,0.45)'; c.lineWidth = 1;
+    for (let i = 0; i < 14; i++) { c.beginPath(); let x = R() * w, y = R() * h; c.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (R() - 0.5) * 40; y += R() * 40; c.lineTo(x, y); } c.stroke(); }
+    c.fillStyle = '#ececec'; c.fillRect(3, 0, 8, h); c.fillRect(w - 11, 0, 8, h);
   });
+  asphalt.anisotropy = 8;
   const road = new THREE.Mesh(ribbon(track, -track.halfW, track.halfW, 0.0, 13), new THREE.MeshLambertMaterial({ map: asphalt }));
   scene.add(road);
 
@@ -113,7 +121,9 @@ export function buildTrackScene(track, quality = 1) {
   scene.add(new THREE.Mesh(ribbon(track, track.halfW, track.halfW + kw, 0.015, 2.5), kerbMat));
   scene.add(new THREE.Mesh(ribbon(track, -track.halfW - kw, -track.halfW, 0.015, 2.5), kerbMat));
   // runoff (grava)
-  const gravel = canvasTex(64, 64, (c, w, h) => { c.fillStyle = '#b8a67a'; c.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { c.fillStyle = `rgba(${120 + R() * 80},${110 + R() * 60},${80 + R() * 40},0.6)`; c.fillRect(R() * w, R() * h, 2, 2); } });
+  const gravel = canvasTex(128, 128, (c, w, h) => {
+    paintNoise(c, w, h, 31, (u, v, a1, a2, a3) => { const k = 0.7 + 0.3 * a2 + 0.5 * (a3 - 0.5); return [190 * k, 170 * k, 125 * k]; });
+  });
   const gm = new THREE.MeshLambertMaterial({ map: gravel });
   scene.add(new THREE.Mesh(ribbon(track, track.halfW + kw, track.halfW + kw + 7, 0.005, 8), gm));
   scene.add(new THREE.Mesh(ribbon(track, -track.halfW - kw - 7, -track.halfW - kw, 0.005, 8), gm));

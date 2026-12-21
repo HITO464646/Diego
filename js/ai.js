@@ -33,7 +33,7 @@ export class AIDriver {
     if (this.mode === 'pit') {
       const r = this._pitTarget(car, loc, look);
       tx = r.x; tz = r.z; vLimit = r.v;
-      if (r.stop) return { steer: this._steer(car, tx, tz, look), throttle: 0, brake: 1, shiftUp: false };
+      if (r.stop) return { steer: this._steer(car, tx, tz, look), throttle: 0, brake: 1, shiftUp: false, noCorr: true };
     } else {
       // desplazamiento lateral por adelantamiento
       let want = 0;
@@ -75,7 +75,7 @@ export class AIDriver {
     }
     // salida de pista / auto atascado
     if (v < 1.5 && ctx.running) this.stuck += dt; else this.stuck = 0;
-    return { steer, throttle, brake, stuck: this.stuck > 4 };
+    return { steer, throttle, brake, stuck: this.stuck > 4, noCorr: true };
   }
 
   _steer(car, tx, tz, look) {

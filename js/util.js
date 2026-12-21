@@ -49,3 +49,27 @@ export function fmtClock(minutes) {
 }
 export const ordinal = (n) => `P${n}`;
 export const KMH = 3.6;
+
+// Ruido de valores tileable (para texturas procedurales)
+export function makeNoise(seed, size = 16) {
+  const r = rng(seed), g = new Float32Array(size * size);
+  for (let i = 0; i < g.length; i++) g[i] = r();
+  const sm = (t) => t * t * (3 - 2 * t);
+  return (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y), fx = sm(x - xi), fy = sm(y - yi);
+    const a = g[((yi % size + size) % size) * size + ((xi % size + size) % size)], b = g[((yi % size + size) % size) * size + (((xi + 1) % size + size) % size)];
+    const c = g[(((yi + 1) % size + size) % size) * size + ((xi % size + size) % size)], d = g[(((yi + 1) % size + size) % size) * size + (((xi + 1) % size + size) % size)];
+    return (a + (b - a) * fx) + ((c + (d - c) * fx) - (a + (b - a) * fx)) * fy;
+  };
+}
+/** Rellena un canvas pixel a pixel: fn(u,v,n1,n2,n3) -> [r,g,b] (n* = ruido tileable de 3 escalas, 0..1) */
+export function paintNoise(ctx, w, h, seed, fn) {
+  const n1 = makeNoise(seed, 4), n2 = makeNoise(seed + 1, 16), n3 = makeNoise(seed + 2, 64);
+  const img = ctx.getImageData(0, 0, w, h), d = img.data;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const u = x / w, v = y / h;
+    const o = fn(u, v, n1(u * 4, v * 4), n2(u * 16, v * 16), n3(u * 64, v * 64));
+    const i = (y * w + x) * 4; d[i] = o[0]; d[i + 1] = o[1]; d[i + 2] = o[2]; d[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}

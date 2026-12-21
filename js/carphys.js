@@ -5,7 +5,7 @@ import { clamp, lerp, wrapAngle } from './util.js';
 export const CAR_SPECS = {
   gt3: {
     id: 'gt3', name: 'GT3', mass: 1280, a: 1.48, b: 1.22, h: 0.46, wheelR: 0.335, Iz: 2500,
-    Cf: 190000, Cr: 290000, mu0: 1.5, clA: 3.3, cdA: 0.95, aeroFront: 0.42, crr: 0.012,
+    Cf: 210000, Cr: 340000, mu0: 1.6, clA: 3.3, cdA: 0.95, aeroFront: 0.42, crr: 0.012,
     power: 410000, maxTorque: 600, idle: 1200, redline: 7600, launch: 4300,
     torqueCurve: [[1000, 0.5], [2500, 0.8], [4000, 0.93], [5500, 1], [6800, 0.95], [7600, 0.82]],
     gears: [3.05, 2.3, 1.82, 1.5, 1.27, 1.07], final: 3.3, eff: 0.88,
@@ -13,7 +13,7 @@ export const CAR_SPECS = {
   },
   hatch: {
     id: 'hatch', name: 'Hatch', mass: 1050, a: 1.05, b: 1.45, h: 0.55, wheelR: 0.30, Iz: 1700,
-    Cf: 110000, Cr: 120000, mu0: 1.05, clA: 0, cdA: 0.68, aeroFront: 0.5, crr: 0.013,
+    Cf: 125000, Cr: 190000, mu0: 1.25, clA: 0, cdA: 0.68, aeroFront: 0.5, crr: 0.013,
     power: 72000, maxTorque: 190, idle: 900, redline: 6400, launch: 3000,
     torqueCurve: [[900, 0.55], [2000, 0.8], [3500, 0.97], [4800, 1], [6000, 0.88], [6400, 0.75]],
     gears: [3.6, 2.1, 1.45, 1.1, 0.9], final: 4.1, eff: 0.88,
@@ -125,8 +125,17 @@ export class CarPhys {
 
     // ---- Dirección ----
     const dMax = this.steerLimit(speed) * (this.reverse ? 0.7 : 1);
-    const dTarget = clamp(inp.steer || 0, -1, 1) * dMax;
-    this.steer += (dTarget - this.steer) * Math.min(1, dt * 12);
+    let dTarget = clamp(inp.steer || 0, -1, 1) * dMax;
+    // corrección automática del volante: contravolante suave cuando el auto se cruza
+    if (!inp.noCorr && !this.reverse && this.vx > 6) {
+      const bt = Math.atan2(this.vy, Math.max(this.vx, 0.6));
+      const kC = 0.8 + 0.8 * this.assists.stab;
+      const ov = Math.max(0, Math.abs(bt) - 0.045);
+      dTarget += clamp(Math.sign(bt) * ov * kC * 1.6, -0.16, 0.16) * Math.min(1, this.vx / 18);
+    }
+    // el volante se centra más rápido de lo que se gira (más estable en pantalla táctil)
+    const sRate = Math.abs(dTarget) < Math.abs(this.steer) ? 16 : 10;
+    this.steer += (dTarget - this.steer) * Math.min(1, dt * sRate);
     const delta = this.steer;
 
     // ---- Caja de cambios ----
@@ -242,6 +251,7 @@ export class CarPhys {
     let Mz = s.a * (FyF * cd_ + FxFc * sd_) - s.b * FyR;
     // ayuda de estabilidad: contragiro cuando el auto se cruza
     const beta = Math.atan2(this.vy, vxs);
+    Mz -= this.r * 2200 * (s.Iz / 2500) * Math.min(1, speed / 18); // amortiguación de guiñada
     if (this.assists.stab > 0 && speed > 5) {
       const thresh = 0.09;
       const over = Math.abs(beta) - thresh;

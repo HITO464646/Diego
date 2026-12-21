@@ -213,9 +213,9 @@ export function buildCar(opts = {}) {
     }
   }
 
-  const car = { group, body, wheels, tailMat, type, eye, length, bodyMesh, cabinMesh, cockpit: null, wheelR, roll: 0, pitch: 0 };
+  const car = { group, body, wheels, tailMat, type, eye, length, bodyMesh, cabinMesh, cockpit: null, wheelR, roll: 0, pitch: 0, lift: 0 };
   car.update = (p, dt) => {
-    group.position.set(p.x, 0, p.z);
+    group.position.set(p.x, car.lift || 0, p.z);
     group.rotation.y = -p.yaw;
     const wantRoll = clamp(-p.ay * 0.0034, -0.05, 0.05);
     const wantPitch = clamp(p.ax * 0.0016, -0.04, 0.03);
@@ -249,10 +249,8 @@ export function buildCockpit(car) {
     add(new THREE.BoxGeometry(0.45, 0.14, 1.6), grey, 0.82, 0.86, 0);
     add(new THREE.BoxGeometry(0.3, 0.06, 1.5), black, 0.66, 0.94, 0);
     // techo interior (corto) y pilares finos
-    add(new THREE.PlaneGeometry(1.6, 1.5), black, -0.85, 1.3, 0).rotation.set(-Math.PI / 2, 0, Math.PI / 2);
     add(new THREE.BoxGeometry(0.05, 0.5, 0.05), black, 0.7, 1.0, -0.74, 0, 0, -0.95);
     add(new THREE.BoxGeometry(0.05, 0.5, 0.05), black, 0.7, 1.0, 0.74, 0, 0, -0.95);
-    add(new THREE.BoxGeometry(0.05, 0.04, 1.5), black, 0.78, 1.3, 0);
     add(new THREE.BoxGeometry(0.06, 0.3, 0.06), black, -0.5, 1.1, -0.78);
     add(new THREE.BoxGeometry(0.06, 0.3, 0.06), black, -0.5, 1.1, 0.78);
     // asiento (se ve al costado)
@@ -280,7 +278,7 @@ export function buildCockpit(car) {
     g.userData = { roll, tex, cv, leds, screenCtx: cv.getContext('2d'), lastDraw: 0 };
   } else {
     add(new THREE.BoxGeometry(0.5, 0.2, 1.5), grey, 0.7, 0.95, 0);
-    add(new THREE.PlaneGeometry(1.7, 1.4), black, -0.3, 1.46, 0).rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+    
     add(new THREE.BoxGeometry(0.1, 0.45, 0.08), black, 0.78, 1.1, -0.74, 0, 0, -0.8);
     add(new THREE.BoxGeometry(0.1, 0.45, 0.08), black, 0.78, 1.1, 0.74, 0, 0, -0.8);
     const pivot = new THREE.Object3D(); pivot.position.set(0.45, 1.02, eye.z);
@@ -319,4 +317,19 @@ export function drawDash(cockpit, st) {
     if (st.limiter && (now % 160) < 80) l.material.color.set(0x4080ff);
   });
   u.tex.needsUpdate = true;
+}
+
+/** Mapa de entorno simple (cielo/horizonte/suelo) para que la pintura y las llantas reflejen. */
+let _env = null;
+export function makeEnv() {
+  if (_env) return _env;
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+  const x = cv.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0, '#4f86c8'); g.addColorStop(0.42, '#bcd8f2'); g.addColorStop(0.5, '#f4f1e6'); g.addColorStop(0.52, '#5c6a55'); g.addColorStop(1, '#2a2f2c');
+  x.fillStyle = g; x.fillRect(0, 0, 256, 128);
+  const s = x.createRadialGradient(180, 34, 2, 180, 34, 26); s.addColorStop(0, 'rgba(255,255,240,1)'); s.addColorStop(1, 'rgba(255,255,240,0)');
+  x.fillStyle = s; x.fillRect(0, 0, 256, 128);
+  const t = new THREE.CanvasTexture(cv); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
+  _env = t; return t;
 }
