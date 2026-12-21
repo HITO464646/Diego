@@ -11,7 +11,75 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#05070b;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+canvas#mirror{position:fixed;left:50%;top:6px;transform:translateX(-50%);width:34vw;max-width:340px;height:15vh;border:3px solid #000;border-radius:8px;box-shadow:0 0 0 2px #333;pointer-events:none}
+.hidden{display:none!important}
+#hud{position:fixed;inset:0;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.pill{display:inline-block;background:rgba(10,14,22,.72);border:1px solid rgba(255,255,255,.15);padding:5px 11px;border-radius:999px;font-weight:700;font-size:14px;margin:6px 0 0 8px;backdrop-filter:blur(4px)}
+.pill.goal{background:rgba(255,200,0,.18);border-color:#ffd400;max-width:60vw}
+.pill.big{font-size:22px;padding:4px 14px}
+#hud-race .timing{position:absolute;left:8px;top:48px;background:rgba(10,14,22,.6);padding:6px 10px;border-radius:10px;font-variant-numeric:tabular-nums;font-size:15px}
+#r-cur{font-size:20px;font-weight:800}.dim{color:#9fb0c6;font-size:13px}
+#r-delta{font-weight:800;font-size:16px}.pos{color:#ff5a5a}.neg{color:#4dff88}
+.gaps{position:absolute;left:50%;transform:translateX(-50%);top:calc(15vh + 16px);text-align:center;font-weight:700;font-size:14px;text-shadow:0 1px 3px #000}
+#minimap{position:absolute;right:8px;top:58px;opacity:.9}
+.telemetry{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));text-align:center;display:flex;gap:10px;align-items:center;background:rgba(10,14,22,.55);padding:6px 12px;border-radius:14px}
+#r-gear{font-size:34px;font-weight:900;color:#ffd400;min-width:28px}
+#r-speed{font-size:26px;font-weight:800;min-width:78px}#r-speed small{font-size:11px;margin-left:3px;color:#9fb0c6}
+.rpmbar{width:120px;height:10px;background:#222;border-radius:6px;overflow:hidden}.rpmbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#20e060,#ffd400,#ff3030)}
+.tyre{font-size:11px;color:#9fb0c6;text-align:left}.bar{width:54px;height:7px;background:#222;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:#4db8ff;width:100%}
+#r-flags{font-weight:800;font-size:12px;color:#ff9d00;min-width:60px}
+#r-msg{position:absolute;left:50%;top:34%;transform:translateX(-50%);font-size:26px;font-weight:900;text-shadow:0 2px 6px #000;text-align:center;white-space:nowrap}
+#r-lights{position:absolute;left:50%;top:18%;transform:translateX(-50%);display:flex;gap:10px}
+#r-lights i{width:34px;height:34px;border-radius:50%;background:#2a0000;border:3px solid #111}#r-lights i.on{background:#ff1a1a;box-shadow:0 0 18px #f00}
+#prompt{position:absolute;left:50%;transform:translateX(-50%);bottom:30%;background:rgba(0,0,0,.65);border:1px solid #ffd400;padding:8px 16px;border-radius:12px;font-weight:700}
+#toast{position:absolute;left:50%;transform:translateX(-50%);top:22%;text-align:center;font-weight:800;font-size:17px;text-shadow:0 2px 6px #000;max-width:80vw}
+#toast div{background:rgba(10,14,22,.85);border:1px solid #ffd400;border-radius:12px;padding:8px 16px;margin-top:6px;animation:fadein .2s}
+@keyframes fadein{from{opacity:0;transform:translateY(-6px)}}
+.touch{position:fixed;inset:0;pointer-events:none}
+.touch>*{pointer-events:auto}
+#lookzone{position:absolute;right:0;top:0;width:62%;height:100%;pointer-events:auto}
+#joy{position:absolute;left:28px;bottom:28px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.3)}
+#joyKnob{position:absolute;left:35px;top:35px;width:60px;height:60px;border-radius:50%;background:rgba(255,255,255,.4)}
+.rb{position:absolute;right:28px;bottom:140px;padding:16px 22px;border-radius:16px;border:2px solid #ffd400;background:rgba(255,212,0,.25);color:#fff;font-weight:900;font-size:16px}
+.sb{position:absolute;min-width:46px;height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(10,14,22,.65);color:#fff;font-size:20px;font-weight:700;padding:0 8px}
+.sb.wide{font-size:13px}.sb b{position:absolute;right:-4px;top:-4px;background:#ff3b30;border-radius:50%;font-size:12px;width:18px;height:18px;line-height:18px}
+.pedal{position:absolute;bottom:20px;border-radius:18px;border:2px solid rgba(255,255,255,.35);color:#fff;font-weight:900;letter-spacing:1px;font-size:16px}
+.pedal.gas{right:22px;width:96px;height:min(46vh,190px);background:rgba(40,200,90,.35)}
+.pedal.brake{right:132px;width:84px;height:min(32vh,130px);background:rgba(230,50,50,.38)}
+.pedal.down,.sb.down,.rb.down,.arrow.down,.pad.down{filter:brightness(1.7)}
+#wheel{position:absolute;left:22px;bottom:12px;width:min(46vh,190px);height:min(46vh,190px)}
+#wheel svg{width:100%;height:100%;opacity:.8}
+.arrow{position:absolute;left:20px;bottom:28px;width:80px;height:80px;border-radius:16px;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.4);color:#fff;font-size:30px}
+.pad{position:absolute;width:44px;height:44px;border-radius:50%;background:rgba(10,14,22,.65);border:1px solid #888;color:#fff;font-size:22px;font-weight:900}
+#overlay{position:fixed;inset:0;background:rgba(3,6,12,.78);display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom);z-index:20;touch-action:pan-y}
+.panel{background:linear-gradient(180deg,#141a28,#0c111b);border:1px solid #2a3550;border-radius:18px;padding:16px 18px;max-width:min(640px,96vw);max-height:92vh;overflow:auto;box-shadow:0 10px 50px #000;touch-action:pan-y}
+.panel h2{margin:0 0 6px;font-size:22px}.panel h3{margin:10px 0 4px;font-size:15px;color:#ffd400}
+.panel p{margin:4px 0;color:#c9d4e6;font-size:14px;line-height:1.35}
+.btn{display:block;width:100%;margin:8px 0 0;padding:12px 14px;border-radius:12px;border:1px solid #3b4b73;background:#1c2740;color:#fff;font-size:15px;font-weight:700;text-align:left;touch-action:manipulation}
+.btn small{display:block;font-weight:400;color:#9fb0c6;font-size:12px;margin-top:2px}
+.btn.primary{background:linear-gradient(180deg,#ffd400,#e0a800);color:#111;border-color:#ffd400;text-align:center}
+.btn.primary small{color:#443}
+.btn[disabled],.btn.off{opacity:.45}
+.row{display:flex;gap:8px}.row .btn{flex:1;text-align:center}
+.tabs{display:flex;gap:6px;margin-bottom:8px}.tab{flex:1;padding:8px;border-radius:10px;background:#1a2236;text-align:center;font-weight:700;font-size:13px;border:1px solid #2a3550;touch-action:manipulation}.tab.on{background:#ffd400;color:#111}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:4px 6px;border-bottom:1px solid #222c44;text-align:left}tr.me td{color:#ffd400;font-weight:800}
+.mail{padding:10px;border:1px solid #2a3550;border-radius:12px;margin:6px 0;background:#10172a}.mail.unread{border-color:#ffd400}
+.big-title{font-size:34px;font-weight:900;letter-spacing:1px;text-align:center;margin:0}.sub{text-align:center;color:#9fb0c6;margin:4px 0 10px}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:30}#fade.on{opacity:1}
+#rotate{position:fixed;inset:0;background:#05070b;z-index:50;display:flex;align-items:center;justify-content:center;text-align:center;font-size:24px;line-height:1.5}
+#pitui{position:fixed;inset:0;z-index:15;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}
+.wheelgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:260px;margin:10px auto}
+.nut{height:70px;border-radius:14px;background:#2a3550;border:2px solid #4b5f93;font-weight:900;font-size:18px;color:#fff}.nut.done{background:#17a34a;border-color:#4dff88}.nut.next{background:#d09a00;border-color:#ffd400}
+.progress{height:12px;background:#1a2236;border-radius:6px;overflow:hidden;margin:8px 0}.progress i{display:block;height:100%;background:#ffd400;width:0}
+@media (max-height:420px){.panel{padding:10px 14px}.big-title{font-size:26px}.btn{padding:9px 12px;margin-top:6px}}
+
+.race-only{display:none}body.inrace .race-only{display:block}body.inrace .city-only{display:none!important}
+
+</style>
 </head>
 <body>
 <canvas id="game"></canvas>
