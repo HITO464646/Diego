@@ -244,14 +244,32 @@ export function buildCockpit(car) {
     mesh.position.set(x, y, z); mesh.rotation.set(rx, ry, rz);
     parent.add(mesh); return mesh;
   };
+  const addHands = (roll, pivot, gx) => {
+    const glove = new THREE.MeshStandardMaterial({ color: 0x23252c, roughness: 0.8 });
+    const gloveAcc = new THREE.MeshStandardMaterial({ color: car.accent, roughness: 0.6 });
+    const suit = new THREE.MeshStandardMaterial({ color: car.color.clone().multiplyScalar(0.6), roughness: 0.85 });
+    const bx = (w, h, d, m, x, y, z, parent) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y, z); parent.add(q); return q; };
+    for (const sd of [-1, 1]) {
+      const hand = new THREE.Group(); hand.position.set(sd * gx, -0.005, 0.0); roll.add(hand);
+      bx(0.07, 0.1, 0.05, glove, 0, 0, 0.032, hand);                 // palma por delante del aro
+      for (let f = 0; f < 4; f++) bx(0.062, 0.02, 0.05, glove, 0, 0.036 - f * 0.024, -0.02, hand); // dedos enrollados atrás
+      bx(0.03, 0.05, 0.03, glove, -sd * 0.04, 0.02, 0.045, hand);    // pulgar
+      bx(0.075, 0.02, 0.052, gloveAcc, 0, -0.058, 0.035, hand);      // puño de color
+      // antebrazo hacia el piloto (no gira con el volante)
+      const from = new THREE.Vector3(sd * gx * 0.85, -0.07, 0.07), to = new THREE.Vector3(sd * 0.36, -0.42, 0.6);
+      const dir = to.clone().sub(from), arm = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.03, dir.length(), 10), suit);
+      arm.position.copy(from).addScaledVector(dir, 0.5); arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()); pivot.add(arm);
+    }
+  };
   if (gt3) {
     const carbonTex = (() => {
       const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d');
-      x.fillStyle = '#101114'; x.fillRect(0, 0, 64, 64);
-      for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { x.fillStyle = (i + j) % 2 ? '#1c1e24' : '#0b0c0f'; x.fillRect(i * 8, j * 8, 8, 4); x.fillStyle = (i + j) % 2 ? '#0b0c0f' : '#1c1e24'; x.fillRect(i * 8, j * 8 + 4, 8, 4); }
+      x.fillStyle = '#2a2d35'; x.fillRect(0, 0, 64, 64);
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { x.fillStyle = (i + j) % 2 ? '#3a3e48' : '#22252c'; x.fillRect(i * 8, j * 8, 8, 4); x.fillStyle = (i + j) % 2 ? '#22252c' : '#3a3e48'; x.fillRect(i * 8, j * 8 + 4, 8, 4); }
       const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10, 10); t.colorSpace = THREE.SRGBColorSpace; return t;
     })();
-    const carbon = new THREE.MeshStandardMaterial({ map: carbonTex, roughness: 0.45, metalness: 0.3, side: THREE.DoubleSide });
+    const carbon = new THREE.MeshStandardMaterial({ map: carbonTex, roughness: 0.5, metalness: 0.15, emissive: 0x20232a, emissiveIntensity: 0.6, side: THREE.DoubleSide });
+    { const pl = new THREE.PointLight(0xffffff, 1.1, 4, 1.5); pl.position.set(0.3, 1.2, -0.2); g.add(pl); }
     const white = new THREE.MeshStandardMaterial({ color: 0x2b2d34, roughness: 0.5, metalness: 0.4 });
     const steel = new THREE.MeshStandardMaterial({ color: 0x9aa0aa, roughness: 0.3, metalness: 0.9 });
     const driver = new THREE.Vector3(eye.x, eye.y, eye.z);
@@ -297,7 +315,7 @@ export function buildCockpit(car) {
     // puertas, piso y asientos
     add(new THREE.PlaneGeometry(1.5, 0.55), carbon, 0.1, 0.72, -0.86).rotation.y = 0;
     add(new THREE.PlaneGeometry(1.5, 0.55), carbon, 0.1, 0.72, 0.86);
-    add(new THREE.PlaneGeometry(2.0, 1.7), new THREE.MeshStandardMaterial({ color: 0x0b0b0d, side: THREE.DoubleSide }), 0.1, 0.42, 0).rotation.x = Math.PI / 2;
+    add(new THREE.PlaneGeometry(2.0, 1.7), new THREE.MeshStandardMaterial({ color: 0x25272d, side: THREE.DoubleSide }), 0.1, 0.42, 0).rotation.x = Math.PI / 2;
     add(new THREE.BoxGeometry(0.14, 0.55, 0.5), new THREE.MeshStandardMaterial({ color: 0x14151a, roughness: 0.95 }), -0.42, 0.74, -0.38);    // respaldo propio
     // volante GT (rectangular con empuñaduras)
     const pivot = new THREE.Object3D();
@@ -312,7 +330,7 @@ export function buildCockpit(car) {
     const hole = new THREE.Path(); const w2 = 0.115, h2 = 0.06;
     hole.moveTo(-w2, -h2); hole.lineTo(w2, -h2); hole.lineTo(w2, h2); hole.lineTo(-w2, h2); hole.closePath(); sh.holes.push(hole);
     const wGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2 });
-    const rimMat = new THREE.MeshStandardMaterial({ map: carbonTex, roughness: 0.55, metalness: 0.2 });
+    const rimMat = new THREE.MeshStandardMaterial({ map: carbonTex, roughness: 0.55, metalness: 0.1, emissive: 0x20232a, emissiveIntensity: 0.6 });
     const wm = new THREE.Mesh(wGeo, rimMat); wm.position.z = -0.015; roll.add(wm);
     // cara central con botones y pantalla
     const faceCv = document.createElement('canvas'); faceCv.width = 256; faceCv.height = 128; const fx = faceCv.getContext('2d');
@@ -328,19 +346,37 @@ export function buildCockpit(car) {
       const l = new THREE.Mesh(new THREE.BoxGeometry(0.0085, 0.008, 0.004), new THREE.MeshBasicMaterial({ color: 0x222222 }));
       l.position.set(-0.052 + i * 0.0115, 0.058, 0.022); roll.add(l); leds.push(l);
     }
+    addHands(roll, pivot, 0.155);
     g.userData = { roll, tex, tex2, cv, leds, screenCtx: cv.getContext('2d'), lastDraw: 0 };
   } else {
-    add(new THREE.BoxGeometry(0.5, 0.2, 1.5), grey, 0.7, 0.95, 0);
-    
-    add(new THREE.BoxGeometry(0.1, 0.45, 0.08), black, 0.78, 1.1, -0.74, 0, 0, -0.8);
-    add(new THREE.BoxGeometry(0.1, 0.45, 0.08), black, 0.78, 1.1, 0.74, 0, 0, -0.8);
-    const pivot = new THREE.Object3D(); pivot.position.set(0.45, 1.02, eye.z);
-    pivot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-0.85, 0.5, 0).normalize());
+    const plastic = new THREE.MeshStandardMaterial({ color: 0x3a3d45, roughness: 0.8, emissive: 0x16171b, emissiveIntensity: 0.7, side: THREE.DoubleSide });
+    const darkP = new THREE.MeshStandardMaterial({ color: 0x24262c, roughness: 0.8, emissive: 0x0e0f12, emissiveIntensity: 0.7, side: THREE.DoubleSide });
+    { const pl = new THREE.PointLight(0xffffff, 1.0, 4, 1.5); pl.position.set(0.3, 1.4, -0.2); g.add(pl); }
+    const driver = new THREE.Vector3(eye.x, eye.y, eye.z);
+    const faceDriver = (m) => { m.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(driver, m.position, new THREE.Vector3(0, 1, 0))); };
+    add(new THREE.BoxGeometry(0.5, 0.2, 1.74), plastic, 0.85, 0.9, 0);
+    add(new THREE.BoxGeometry(0.34, 0.03, 1.7), darkP, 0.76, 1.0, 0, 0, 0, 0.1);
+    const paint = new THREE.MeshStandardMaterial({ color: car.color, roughness: 0.35, metalness: 0.3 });
+    add(new THREE.BoxGeometry(1.1, 0.05, 1.5), paint, 1.7, 1.0, 0, 0, 0, -0.13);
+    // cuadro de instrumentos detrás del volante
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const frame = add(new THREE.PlaneGeometry(0.34, 0.17), new THREE.MeshBasicMaterial({ color: 0x08090b }), 0.72, 1.07, eye.z); faceDriver(frame);
+    const scr = add(new THREE.PlaneGeometry(0.31, 0.145), new THREE.MeshBasicMaterial({ map: tex }), 0.715, 1.07, eye.z); faceDriver(scr);
+    // pilares y piso
+    add(new THREE.BoxGeometry(0.07, 0.55, 0.07), darkP, 0.85, 1.15, -0.8, 0, 0, -0.75); add(new THREE.BoxGeometry(0.07, 0.55, 0.07), darkP, 0.85, 1.15, 0.8, 0, 0, -0.75);
+    add(new THREE.PlaneGeometry(2.0, 1.7), darkP, 0.0, 0.45, 0).rotation.x = Math.PI / 2;
+    add(new THREE.PlaneGeometry(1.6, 0.6), plastic, 0.1, 0.8, -0.86); add(new THREE.PlaneGeometry(1.6, 0.6), plastic, 0.1, 0.8, 0.86);
+    const pivot = new THREE.Object3D(); pivot.position.set(0.46, 1.03, eye.z);
+    { const zA = new THREE.Vector3(-0.85, 0.5, 0).normalize(), xA = new THREE.Vector3(0, 1, 0).cross(zA).normalize(), yA = zA.clone().cross(xA); pivot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xA, yA, zA)); }
     g.add(pivot);
     const roll = new THREE.Object3D(); pivot.add(roll);
-    roll.add(new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.02, 8, 24), new THREE.MeshStandardMaterial({ color: 0x1a1a1a })));
-    roll.add(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.03), grey));
-    g.userData = { roll };
+    const rimM = new THREE.MeshStandardMaterial({ color: 0x2a2c32, roughness: 0.8, emissive: 0x101114, emissiveIntensity: 0.6 });
+    roll.add(new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.024, 10, 28), rimM));
+    roll.add(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.035, 0.03), rimM));
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.035, 14), new THREE.MeshStandardMaterial({ color: car.accent, roughness: 0.5 })); hub.rotation.x = Math.PI / 2; roll.add(hub);
+    addHands(roll, pivot, 0.15);
+    g.userData = { roll, tex, tex2: null, cv, leds: [], screenCtx: cv.getContext('2d'), lastDraw: 0 };
   }
   car.body.add(g);
   car.cockpit = g;

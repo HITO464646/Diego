@@ -36,7 +36,7 @@ function curveAt(curve, x) {
 
 export const ASSIST_PRESETS = {
   facil: { abs: true, tc: 3, auto: true, stab: 1.0, steerAssist: 1.0 },
-  normal: { abs: true, tc: 1, auto: true, stab: 0, steerAssist: 0 },
+  normal: { abs: true, tc: 2, auto: true, stab: 0, steerAssist: 0 },
   pro: { abs: true, tc: 1, auto: false, stab: 0.0, steerAssist: 0.0 },
 };
 
@@ -181,7 +181,7 @@ export class CarPhys {
     const Fzf = Math.max(0.25 * Wf0, Wf0 - dT + down * s.aeroFront);
     const Fzr = Math.max(0.25 * Wr0, Wr0 + dT + down * (1 - s.aeroFront));
     const grip = this.gripMul * this.gripFactor();
-    const muF = s.mu0 * grip * gf, muR = s.mu0 * grip * gr;
+    const muF = s.mu0 * grip * gf, muR = s.mu0 * grip * gr * (s.rearMu || 1.12);
     const FmF = muF * Fzf, FmR = muR * Fzr;
 
     // ---- Fuerza longitudinal ----
@@ -209,7 +209,7 @@ export class CarPhys {
     }
     // TC
     this.tcActive = false;
-    const tcLim = [1.2, 0.98, 0.92, 0.86][this.assists.tc | 0];
+    const tcLim = [1.2, 0.8, 0.7, 0.6][this.assists.tc | 0];
     let spinR = 1;
     if (Fdrive > FmR * tcLim) {
       if (this.assists.tc > 0) { Fdrive = FmR * tcLim; this.tcActive = true; }
@@ -228,8 +228,8 @@ export class CarPhys {
     this.slipF = alF; this.slipR = alR;
     const C = 1.35;
     const stiffF = s.Cf * Math.pow(Fzf / Wf0, 0.8) * grip * gf, stiffR = s.Cr * Math.pow(Fzr / Wr0, 0.8) * grip * gr;
-    const DyF = Math.sqrt(Math.max(0, FmF * FmF - FxFc * FxFc)) * lockF;
-    const DyR = Math.sqrt(Math.max(0, FmR * FmR - FxRc * FxRc)) * lockR * spinR;
+    const DyF = Math.sqrt(Math.max(0.16 * FmF * FmF, FmF * FmF - FxFc * FxFc)) * lockF;
+    const DyR = Math.sqrt(Math.max(0.2 * FmR * FmR, FmR * FmR - FxRc * FxRc)) * lockR * spinR;
     const BF = stiffF / (C * Math.max(FmF, 1)), BR = stiffR / (C * Math.max(FmR, 1));
     const FyF = -DyF * Math.sin(C * Math.atan(BF * alF));
     const FyR = -DyR * Math.sin(C * Math.atan(BR * alR));

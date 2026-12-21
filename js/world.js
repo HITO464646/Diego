@@ -1,7 +1,7 @@
 // Mundo abierto: ciudad explorable a pie o en auto, y el departamento (casa) con el PC/simulador.
 import * as THREE from './vendor/three.module.js';
 import { CarPhys, CAR_SPECS } from './carphys.js';
-import { buildCar, buildCockpit } from './carmodel.js';
+import { buildCar, buildCockpit, makeEnv, drawDash } from './carmodel.js';
 import { Input } from './input.js';
 import { S } from './career.js';
 import { clamp, lerp, rng, smoothstep, wrapAngle } from './util.js';
@@ -54,7 +54,7 @@ export class World {
     this.wp = null; this.R = rng(1234);
     this._buildCity();
     this._buildHome();
-    this.carPhys = new CarPhys(CAR_SPECS.hatch, { assists: { abs: true, tc: 1, auto: true, stab: 0, steerAssist: 0 }, fuel: 40 });
+    this.carPhys = new CarPhys(CAR_SPECS.hatch, { assists: { abs: true, tc: 2, auto: true, stab: 0, steerAssist: 0 }, fuel: 40 });
     this.car = buildCar({ type: 'hatch', color: '#e8d34a', accent: '#222' });
     buildCockpit(this.car); this.car.cockpit.visible = false;
     this.city.add(this.car.group);
@@ -66,7 +66,7 @@ export class World {
   _buildCity() {
     const sc = this.city = new THREE.Scene();
     this.sky = new THREE.Color('#9cc7ee');
-    sc.background = this.sky.clone(); sc.fog = new THREE.Fog(0x9cc7ee, 90, 520);
+    sc.environment = makeEnv(); sc.environmentIntensity = 0.7; sc.background = this.sky.clone(); sc.fog = new THREE.Fog(0x9cc7ee, 90, 520);
     this.hemi = new THREE.HemisphereLight(0xcfe3ff, 0x6a6a55, 1.0); sc.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xfff0d0, 2.0); this.sun.position.set(200, 400, 120); sc.add(this.sun);
     const R = this.R;
@@ -311,11 +311,11 @@ export class World {
   }
 
   carNear() { const p = this.carPhys; return Math.hypot(this.foot.x - p.x, this.foot.z - p.z) < 5; }
-  enterCar() { this.mode = 'car'; Input.setMode('drive'); this.carPhys.reverse = false; this.camMode = 'chase'; this.car.cockpit.visible = false; this.car.cabinMesh.visible = true; }
+  enterCar() { this.mode = 'car'; Input.setMode('drive'); this.carPhys.reverse = false; this.camMode = 'chase'; this.car.cockpit.visible = false; this.car.cabinMesh.visible = true; this.car.bodyMesh.visible = true; }
   exitCar() {
     const p = this.carPhys; this.mode = 'foot'; Input.setMode('foot');
     const f = this.foot; f.x = p.x + Math.cos(p.yaw + Math.PI / 2) * 2.4; f.z = p.z + Math.sin(p.yaw + Math.PI / 2) * 2.4; f.yaw = p.yaw - Math.PI / 2; f.pitch = 0;
-    this.car.cabinMesh.visible = true; this.car.cockpit.visible = false;
+    this.car.cabinMesh.visible = true; this.car.bodyMesh.visible = true; this.car.cockpit.visible = false;
   }
   playerPos() { return this.mode === 'car' ? this.carPhys : this.foot; }
 
@@ -330,7 +330,7 @@ export class World {
       this.foot.update(dt, (f) => this._footSolid(f)); this.foot.apply(this.camera);
     } else {
       const p = this.carPhys;
-      if (Input.take('camera')) { this.camMode = this.camMode === 'chase' ? 'cockpit' : 'chase'; this.car.cockpit.visible = this.camMode === 'cockpit'; this.car.cabinMesh.visible = this.camMode !== 'cockpit'; }
+      if (Input.take('camera')) { this.camMode = this.camMode === 'chase' ? 'cockpit' : 'chase'; this.car.cockpit.visible = this.camMode === 'cockpit'; this.car.cabinMesh.visible = this.camMode !== 'cockpit'; this.car.bodyMesh.visible = this.camMode !== 'cockpit'; }
       const n = Math.ceil(dt / (1 / 120));
       for (let i = 0; i < n; i++) { p.step(dt / n, { steer: Input.steer, throttle: Input.throttle, brake: Input.brake }, {}); this._carSolid(p); }
       if (p.fuel < 5) p.fuel = 40;
@@ -342,6 +342,10 @@ export class World {
         const q = new THREE.Quaternion(); this.car.body.getWorldQuaternion(q);
         q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2));
         cam.quaternion.copy(q);
+        const cp = this.car.cockpit;
+        if (cp.userData.roll) cp.userData.roll.rotation.z = -p.steer * 5.2 * 0.9;
+        drawDash(cp, { gear: p.gear, reverse: p.reverse, kmh: p.speed * 3.6, rpm: p.rpm, redline: p.spec.redline, tc: p.tcActive, abs: p.absActive, limiter: false });
+        cam.fov = 70 + Math.min(1, p.speed / 40) * 12; cam.updateProjectionMatrix();
       } else {
         const f = p.fwd, d = 8;
         cam.position.x += (p.x - f[0] * d - cam.position.x) * Math.min(1, dt * 5); cam.position.z += (p.z - f[1] * d - cam.position.z) * Math.min(1, dt * 5); cam.position.y = 3.2;
