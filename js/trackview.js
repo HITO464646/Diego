@@ -114,6 +114,22 @@ export function buildTrackScene(track, quality = 1) {
   asphalt.anisotropy = 8;
   const road = new THREE.Mesh(ribbon(track, -track.halfW, track.halfW, 0.0, 13), new THREE.MeshLambertMaterial({ map: asphalt }));
   scene.add(road);
+  // postes de referencia a ambos lados (dan sensación de velocidad)
+  {
+    const step = 14, cnt = Math.floor(track.length / step) * 2;
+    const post = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 1.3, 0.16), new THREE.MeshLambertMaterial({ color: 0xf2f2f2 }), cnt);
+    const band = new THREE.InstancedMesh(new THREE.BoxGeometry(0.18, 0.35, 0.18), new THREE.MeshLambertMaterial({ color: 0xd02020 }), cnt);
+    const mtx = new THREE.Matrix4(); let k = 0;
+    for (let s = 0; s < track.length - step / 2 && k < cnt; s += step) {
+      const inPit = Math.abs(track.uOf(Math.floor(s / track.ds) % track.n)) < PIT.laneHalf + PIT.ramp;
+      for (const side of [-1, 1]) {
+        if (side > 0 && inPit) continue;
+        const p = track.point(s, side * (track.halfW + 4.6));
+        mtx.makeTranslation(p.x, 0.65, p.z); post.setMatrixAt(k, mtx); mtx.makeTranslation(p.x, 1.0, p.z); band.setMatrixAt(k, mtx); k++;
+      }
+    }
+    post.count = band.count = k; scene.add(post); scene.add(band);
+  }
 
   const kerbTex = canvasTex(32, 64, (c, w, h) => { c.fillStyle = '#d9d9d9'; c.fillRect(0, 0, w, h); c.fillStyle = '#d02020'; c.fillRect(0, 0, w, h / 2); });
   const kerbMat = new THREE.MeshLambertMaterial({ map: kerbTex });
@@ -252,18 +268,44 @@ export function drawMinimap(ctx, track, cars, w, h) {
   if (!track._mm) {
     let minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
     for (let i = 0; i < track.n; i++) { minx = Math.min(minx, track.x[i]); maxx = Math.max(maxx, track.x[i]); minz = Math.min(minz, track.z[i]); maxz = Math.max(maxz, track.z[i]); }
-    const sc = Math.min((w - 16) / (maxx - minx), (h - 16) / (maxz - minz));
-    track._mm = { minx, minz, sc, ox: (w - (maxx - minx) * sc) / 2, oz: (h - (maxz - minz) * sc) / 2 };
+    const sc = Math.min((w - 24) / (maxx - minx), (h - 24) / (maxz - minz));
+    const m = { minx, minz, sc, ox: (w - (maxx - minx) * sc) / 2, oz: (h - (maxz - minz) * sc) / 2 };
+    const X = (x) => m.ox + (x - m.minx) * m.sc, Z = (z) => m.oz + (z - m.minz) * m.sc;
+    // capa estática (fondo + pista + boxes + salida) en un canvas aparte
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d');
+    c.fillStyle = 'rgba(10,14,22,0.62)'; c.beginPath(); c.roundRect(0, 0, w, h, 14); c.fill();
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    const trace = () => { c.beginPath(); for (let i = 0; i <= track.n; i += 3) { const j = i % track.n; if (i === 0) c.moveTo(X(track.x[j]), Z(track.z[j])); else c.lineTo(X(track.x[j]), Z(track.z[j])); } c.closePath(); };
+    trace(); c.lineWidth = 9; c.strokeStyle = 'rgba(0,0,0,0.75)'; c.stroke();
+    trace(); c.lineWidth = 6; c.strokeStyle = '#d7dbe3'; c.stroke();
+    trace(); c.lineWidth = 3.4; c.strokeStyle = '#4a4f5a'; c.stroke();
+    // pit lane
+    c.beginPath(); let first = true;
+    for (let u = -PIT.laneHalf - PIT.ramp; u <= PIT.laneHalf + PIT.ramp; u += 6) {
+      const s = ((u % track.length) + track.length) % track.length; const p = track.point(s, track.pitOffset(u));
+      if (first) { c.moveTo(X(p.x), Z(p.z)); first = false; } else c.lineTo(X(p.x), Z(p.z));
+    }
+    c.lineWidth = 2.2; c.strokeStyle = '#ffd400'; c.stroke();
+    // línea de salida/meta
+    const p0 = track.point(0, 0), p1a = track.point(0, -track.halfW), p1b = track.point(0, track.halfW);
+    c.beginPath(); c.moveTo(X(p1a.x), Z(p1a.z)); c.lineTo(X(p1b.x), Z(p1b.z)); c.lineWidth = 3; c.strokeStyle = '#fff'; c.setLineDash([2, 2]); c.stroke(); c.setLineDash([]);
+    c.fillStyle = '#fff'; c.font = 'bold 10px Arial'; c.fillText('S/F', X(p0.x) + 5, Z(p0.z) - 6);
+    track._mm = m; track._mmCv = cv;
   }
   const m = track._mm;
   const X = (x) => m.ox + (x - m.minx) * m.sc, Z = (z) => m.oz + (z - m.minz) * m.sc;
   ctx.clearRect(0, 0, w, h);
-  ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineJoin = 'round';
-  ctx.beginPath();
-  for (let i = 0; i <= track.n; i += 3) { const j = i % track.n; if (i === 0) ctx.moveTo(X(track.x[j]), Z(track.z[j])); else ctx.lineTo(X(track.x[j]), Z(track.z[j])); }
-  ctx.closePath(); ctx.stroke();
-  for (const c of cars) {
-    ctx.fillStyle = c.player ? '#ffd400' : c.color || '#f55';
-    ctx.beginPath(); ctx.arc(X(c.x), Z(c.z), c.player ? 5 : 3.2, 0, Math.PI * 2); ctx.fill();
+  ctx.drawImage(track._mmCv, 0, 0);
+  const list = cars.slice().sort((a, b) => (a.player ? 1 : 0) - (b.player ? 1 : 0));
+  for (const c of list) {
+    const x = X(c.x), z = Z(c.z);
+    if (c.player) {
+      ctx.save(); ctx.translate(x, z); ctx.rotate(c.yaw || 0);
+      ctx.fillStyle = '#ffd400'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-5, 5); ctx.lineTo(-2.5, 0); ctx.lineTo(-5, -5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    } else {
+      ctx.fillStyle = c.color || '#f55'; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(x, z, 3.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
   }
 }

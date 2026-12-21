@@ -25,7 +25,8 @@ canvas#mirror{position:fixed;left:50%;top:6px;transform:translateX(-50%);width:3
 #r-cur{font-size:20px;font-weight:800}.dim{color:#9fb0c6;font-size:13px}
 #r-delta{font-weight:800;font-size:16px}.pos{color:#ff5a5a}.neg{color:#4dff88}
 .gaps{position:absolute;left:50%;transform:translateX(-50%);top:calc(15vh + 16px);text-align:center;font-weight:700;font-size:14px;text-shadow:0 1px 3px #000}
-#minimap{position:absolute;right:8px;top:58px;opacity:.9}
+#minimap{position:absolute;left:8px;top:92px;width:124px;height:104px;opacity:.95}
+#citymap{position:absolute;left:10px;top:58px;border-radius:10px;border:2px solid rgba(255,255,255,.35);background:#16201a;opacity:.92;width:120px;height:120px}
 .telemetry{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));text-align:center;display:flex;gap:10px;align-items:center;background:rgba(10,14,22,.55);padding:6px 12px;border-radius:14px}
 #r-gear{font-size:34px;font-weight:900;color:#ffd400;min-width:28px}
 #r-speed{font-size:26px;font-weight:800;min-width:78px}#r-speed small{font-size:11px;margin-left:3px;color:#9fb0c6}
@@ -85,18 +86,20 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:4px 6px;b
 <canvas id="game"></canvas>
 <canvas id="mirror" class="hidden"></canvas>
 
+<canvas id="fx" style="position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1"></canvas>
 <div id="hud" class="hidden">
   <div id="hud-city" class="hidden">
     <div class="pill" id="h-money">$0</div>
     <div class="pill" id="h-time">08:00</div>
     <div class="pill goal" id="h-goal"></div>
+    <canvas id="citymap" width="150" height="150"></canvas>
   </div>
   <div id="hud-race" class="hidden">
     <div class="pill big" id="r-pos">P1/12</div>
     <div class="pill" id="r-lap">Vuelta 1/3</div>
     <div class="timing"><div id="r-cur">0:00.000</div><div id="r-last" class="dim"></div><div id="r-best" class="dim"></div><div id="r-delta"></div></div>
     <div class="gaps"><div id="r-ahead"></div><div id="r-behind"></div></div>
-    <canvas id="minimap" width="150" height="130"></canvas>
+    <canvas id="minimap" width="190" height="160"></canvas>
     <div class="telemetry">
       <div id="r-gear">N</div><div id="r-speed">0<small>km/h</small></div>
       <div class="rpmbar"><i id="r-rpm"></i></div>
@@ -117,6 +120,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:4px 6px;b
   <button id="b-act" class="rb hidden">ACCIÓN</button>
   <button id="b-phone" class="sb" style="right:14px;top:14px">📱<b id="mailbadge" class="hidden">1</b></button>
   <button id="b-pause" class="sb" style="right:66px;top:14px">☰</button>
+  <button id="b-map" class="sb" style="right:118px;top:14px">🗺</button>
 </div>
 
 <div id="t-drive" class="touch hidden">
@@ -131,6 +135,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:4px 6px;b
   <button id="b-pit" class="sb wide race-only" style="right:118px;top:14px">BOXES</button>
   <button id="b-lim" class="sb wide race-only" style="right:196px;top:14px">LIM</button>
   <button id="b-reset" class="sb race-only" style="right:14px;top:66px">↺</button>
+  <button id="b-map2" class="sb city-only" style="right:118px;top:14px">🗺</button>
   <button id="b-act2" class="rb city-only hidden" style="right:210px;bottom:120px">ACCIÓN</button>
 </div>
 

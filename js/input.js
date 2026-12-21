@@ -22,7 +22,7 @@ export const Input = {
     bindHold($('gas'), 'gas'); bindHold($('brk'), 'brk'); bindHold($('stL'), 'left'); bindHold($('stR'), 'right');
     bindTap($('b-up'), 'shiftUp'); bindTap($('b-dn'), 'shiftDown'); bindTap($('b-cam'), 'camera'); bindTap($('b-pit'), 'pit');
     bindTap($('b-lim'), 'limiter'); bindTap($('b-act'), 'interact'); bindTap($('b-act2'), 'interact'); bindTap($('b-phone'), 'phone'); bindTap($('b-pause'), 'pause');
-    bindTap($('b-pause2'), 'pause'); bindTap($('b-reset'), 'reset');
+    bindTap($('b-pause2'), 'pause'); bindTap($('b-map'), 'map'); bindTap($('b-map2'), 'map'); bindTap($('b-reset'), 'reset');
 
     // volante táctil
     const wheel = $('wheel');

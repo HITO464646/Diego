@@ -425,10 +425,11 @@ export class Race {
       q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2));
       const look = clamp(ph.steer * 1.6, -0.25, 0.25) + clamp(ph.slipR * 0.6, -0.15, 0.15);
       this.lookYaw += (-look - this.lookYaw) * Math.min(1, dt * 4);
-      const e = new THREE.Euler((Math.random() - 0.5) * sh, this.lookYaw + (Math.random() - 0.5) * sh, 0, 'YXZ');
+      const vib = clamp((ph.speed - 25) / 60, 0, 1) * 0.0045 * (0.6 + 0.4 * ph.thr);
+      const e = new THREE.Euler((Math.random() - 0.5) * (sh + vib), this.lookYaw + (Math.random() - 0.5) * (sh + vib), (Math.random() - 0.5) * vib * 0.6, 'YXZ');
       q.multiply(new THREE.Quaternion().setFromEuler(e));
       cam.quaternion.copy(q);
-      cam.fov = lerp(cam.fov, 72 + clamp(ph.speed / 80, 0, 1) * 8, Math.min(1, dt * 3)); cam.updateProjectionMatrix();
+      cam.fov = lerp(cam.fov, 76 + clamp(ph.speed / 75, 0, 1) * 24, Math.min(1, dt * 3)); cam.updateProjectionMatrix();
     } else if (this.crew && this.crew.active) {
       // cámara de boxes: desde delante-izquierda del auto para ver al equipo
       const cr = this.crew, w = cr.toW(5.2, -8.2);
@@ -442,12 +443,30 @@ export class Race {
       cam.position.x += (tx - cam.position.x) * Math.min(1, dt * 7); cam.position.z += (tz - cam.position.z) * Math.min(1, dt * 7);
       cam.position.y = 2.4;
       cam.lookAt(ph.x + f[0] * 6, 1.1, ph.z + f[1] * 6);
-      cam.fov = 62; cam.updateProjectionMatrix();
+      cam.fov = lerp(cam.fov, 64 + clamp(ph.speed / 75, 0, 1) * 22, Math.min(1, dt * 3)); cam.updateProjectionMatrix();
     }
+    this.drawFx(ph.speed);
     // sonido
     Sound.engine(ph.rpm, ph.thr, ph.speed, clamp(Math.abs(ph.slipR) * 6 + Math.abs(ph.slipF) * 4 - 0.35, 0, 1) * clamp(ph.speed / 15, 0, 1), ph.limiter);
     // cielo sigue a la cámara
     const sky = this.scene.userData.sky.mesh; sky.position.copy(cam.position);
+  }
+
+  drawFx(speed) {
+    const cv = this.fxEl || (this.fxEl = document.getElementById('fx')); if (!cv) return;
+    const W = (cv.width = Math.round(innerWidth / 2)), H = (cv.height = Math.round(innerHeight / 2));
+    const x = cv.getContext('2d'); x.clearRect(0, 0, W, H);
+    if (speed < 30) return;
+    const k = clamp((speed - 30) / 70, 0, 1), cx = W / 2, cy = H * 0.52, R = Math.hypot(W, H) / 2;
+    x.lineCap = 'round';
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * Math.PI * 2, r0 = R * (0.42 + Math.random() * 0.45), len = R * (0.05 + 0.2 * k) * (0.4 + Math.random());
+      x.strokeStyle = `rgba(255,255,255,${(0.05 + 0.16 * k) * Math.random()})`; x.lineWidth = 1 + Math.random() * 1.5;
+      x.beginPath(); x.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); x.lineTo(cx + Math.cos(a) * (r0 + len), cy + Math.sin(a) * (r0 + len)); x.stroke();
+    }
+    // viñeta suave en los bordes que crece con la velocidad
+    const g = x.createRadialGradient(cx, cy, R * 0.55, cx, cy, R * 1.05); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${0.35 * k})`);
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
   }
 
   render() {
@@ -505,11 +524,12 @@ export class Race {
       UI.set('r-ahead', ah ? `▲ ${ah.name} ${fmtGap(-(ah.prog - p.prog) / Math.max(30, ph.speed))}` : '');
       UI.set('r-behind', bh ? `▼ ${bh.name} ${fmtGap((p.prog - bh.prog) / Math.max(30, ph.speed))}` : '');
     } else { UI.set('r-ahead', ''); UI.set('r-behind', ''); }
-    drawMinimap(this.mmCtx, T, this.cars.map((c) => ({ x: c.phys.x, z: c.phys.z, player: c.player, color: c.color })), 150, 130);
+    drawMinimap(this.mmCtx, T, this.cars.map((c) => ({ x: c.phys.x, z: c.phys.z, yaw: c.phys.yaw, player: c.player, color: c.color, pit: c.pitLane })), 190, 160);
     if (this.distBox != null && p.pitLane && this.pitState == null) UI.set('r-msg', Math.abs(this.distBox) < 60 ? `Tu box: ${this.distBox.toFixed(0)} m` : '');
   }
 
   dispose() {
+    const fx = document.getElementById('fx'); if (fx) fx.getContext('2d').clearRect(0, 0, fx.width, fx.height);
     Sound.stopEngine(); UI.pitClose(); UI.show('r-lights', false);
     if (this.pitTick) clearTimeout(this.pitTick);
     this.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });

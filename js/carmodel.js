@@ -245,37 +245,88 @@ export function buildCockpit(car) {
     parent.add(mesh); return mesh;
   };
   if (gt3) {
-    // tablero bajo y compacto
-    add(new THREE.BoxGeometry(0.45, 0.14, 1.6), grey, 0.82, 0.86, 0);
-    add(new THREE.BoxGeometry(0.3, 0.06, 1.5), black, 0.66, 0.94, 0);
-    // techo interior (corto) y pilares finos
-    add(new THREE.BoxGeometry(0.05, 0.5, 0.05), black, 0.7, 1.0, -0.74, 0, 0, -0.95);
-    add(new THREE.BoxGeometry(0.05, 0.5, 0.05), black, 0.7, 1.0, 0.74, 0, 0, -0.95);
-    add(new THREE.BoxGeometry(0.06, 0.3, 0.06), black, -0.5, 1.1, -0.78);
-    add(new THREE.BoxGeometry(0.06, 0.3, 0.06), black, -0.5, 1.1, 0.78);
-    // asiento (se ve al costado)
-    add(new THREE.BoxGeometry(0.2, 0.5, 0.5), grey, -0.28, 0.75, -0.38);
-    // volante
+    const carbonTex = (() => {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d');
+      x.fillStyle = '#101114'; x.fillRect(0, 0, 64, 64);
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { x.fillStyle = (i + j) % 2 ? '#1c1e24' : '#0b0c0f'; x.fillRect(i * 8, j * 8, 8, 4); x.fillStyle = (i + j) % 2 ? '#0b0c0f' : '#1c1e24'; x.fillRect(i * 8, j * 8 + 4, 8, 4); }
+      const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10, 10); t.colorSpace = THREE.SRGBColorSpace; return t;
+    })();
+    const carbon = new THREE.MeshStandardMaterial({ map: carbonTex, roughness: 0.45, metalness: 0.3, side: THREE.DoubleSide });
+    const white = new THREE.MeshStandardMaterial({ color: 0xf1f1f1, roughness: 0.4, metalness: 0.2 });
+    const steel = new THREE.MeshStandardMaterial({ color: 0x9aa0aa, roughness: 0.3, metalness: 0.9 });
+    const driver = new THREE.Vector3(eye.x, eye.y, eye.z);
+    const faceDriver = (m) => { m.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(driver, m.position, new THREE.Vector3(0, 1, 0))); };
+    const tube = (x0, y0, z0, x1, y1, z1, r = 0.024, m = white) => {
+      const a = new THREE.Vector3(x0, y0, z0), b = new THREE.Vector3(x1, y1, z1), d = b.clone().sub(a);
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 8), m);
+      mesh.position.copy(a).addScaledVector(d, 0.5); mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); g.add(mesh); return mesh;
+    };
+    // tablero de carbono con visera sobre el cuadro
+    add(new THREE.BoxGeometry(0.5, 0.16, 1.7), carbon, 0.86, 0.84, 0);
+    const top = add(new THREE.BoxGeometry(0.34, 0.03, 1.6), carbon, 0.74, 0.93, 0, 0, 0, 0.08);
+    add(new THREE.BoxGeometry(0.2, 0.05, 0.62), carbon, 0.76, 1.0, -0.42, 0, 0, -0.35); // visera del cuadro
+    // pantalla del tablero (comparte textura con el volante)
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const tex2 = new THREE.CanvasTexture(cv); tex2.colorSpace = THREE.SRGBColorSpace;
+    const dashBezel = add(new THREE.BoxGeometry(0.02, 0.15, 0.29), new THREE.MeshStandardMaterial({ color: 0x050506 }), 0.73, 0.98, -0.68);
+    const dashScr = add(new THREE.PlaneGeometry(0.27, 0.135), new THREE.MeshBasicMaterial({ map: tex2 }), 0.718, 0.98, -0.68);
+    faceDriver(dashScr); faceDriver(dashBezel);
+    // tablet central (como la de la foto)
+    const tab = add(new THREE.PlaneGeometry(0.2, 0.12), new THREE.MeshBasicMaterial({ color: 0x0a1018 }), 0.74, 0.98, 0.16); faceDriver(tab);
+    // consola central con teclado de botones
+    const padCv = document.createElement('canvas'); padCv.width = 128; padCv.height = 192; const px = padCv.getContext('2d');
+    px.fillStyle = '#17181c'; px.fillRect(0, 0, 128, 192);
+    for (let r = 0; r < 6; r++) for (let q = 0; q < 4; q++) { px.fillStyle = '#d8d8dc'; px.fillRect(10 + q * 29, 10 + r * 20, 24, 14); }
+    for (let q = 0; q < 4; q++) { px.fillStyle = ['#e23030', '#ff9d00', '#2fb85a', '#2f7be2'][q]; px.beginPath(); px.arc(22 + q * 29, 150, 9, 0, 7); px.fill(); }
+    px.fillStyle = '#3a3c44'; px.fillRect(10, 172, 108, 10);
+    const padTex = new THREE.CanvasTexture(padCv); padTex.colorSpace = THREE.SRGBColorSpace;
+    const pad = add(new THREE.PlaneGeometry(0.15, 0.22), new THREE.MeshBasicMaterial({ map: padTex }), 0.58, 0.8, 0.3); faceDriver(pad);
+    add(new THREE.BoxGeometry(0.4, 0.3, 0.2), carbon, 0.45, 0.62, 0.3); // túnel
+    // tubos de ventilación
+    for (const zz of [-0.1, 0.5]) { const v = tube(0.8, 0.96, zz, 0.62, 0.99, zz, 0.036, steel); void v; }
+    // jaula antivuelco
+    tube(0.7, 0.9, 0.9, 0.2, 1.4, 0.88, 0.02); tube(0.7, 0.9, -0.9, 0.2, 1.4, -0.88, 0.02);
+    tube(0.2, 1.4, -0.88, 0.2, 1.4, 0.88, 0.02); tube(-0.5, 1.36, -0.9, -0.5, 1.36, 0.9, 0.02);
+    tube(-0.5, 1.36, -0.9, 0.2, 1.4, -0.88, 0.02); tube(-0.5, 1.36, 0.9, 0.2, 1.4, 0.88, 0.02);
+    tube(0.55, 0.9, -0.92, -0.5, 0.9, -0.94, 0.02); tube(0.55, 0.9, 0.92, -0.5, 0.9, 0.94, 0.02);
+    // puertas, piso y asientos
+    add(new THREE.PlaneGeometry(1.5, 0.55), carbon, 0.1, 0.72, -0.86).rotation.y = 0;
+    add(new THREE.PlaneGeometry(1.5, 0.55), carbon, 0.1, 0.72, 0.86);
+    add(new THREE.PlaneGeometry(2.0, 1.7), new THREE.MeshStandardMaterial({ color: 0x0b0b0d, side: THREE.DoubleSide }), 0.1, 0.42, 0).rotation.x = Math.PI / 2;
+    add(new THREE.BoxGeometry(0.16, 0.62, 0.44), new THREE.MeshStandardMaterial({ color: 0x14151a, roughness: 0.95 }), -0.35, 0.78, 0.55);   // butaca del copiloto
+    add(new THREE.BoxGeometry(0.14, 0.55, 0.5), new THREE.MeshStandardMaterial({ color: 0x14151a, roughness: 0.95 }), -0.42, 0.74, -0.38);    // respaldo propio
+    add(new THREE.BoxGeometry(0.03, 0.5, 0.09), new THREE.MeshStandardMaterial({ color: 0x23242a }), -0.3, 1.02, 0.5);                           // arnés
+    // volante GT (rectangular con empuñaduras)
     const pivot = new THREE.Object3D();
-    pivot.position.set(0.5, 0.93, eye.z);
+    pivot.position.set(0.52, 0.9, eye.z);
     const axis = new THREE.Vector3(-0.94, 0.34, 0).normalize();
     pivot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis);
     g.add(pivot);
-    const roll = new THREE.Object3D();
+    const roll = new THREE.Object3D(); roll.scale.setScalar(0.74);
     pivot.add(roll);
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
-    roll.add(new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.014, 8, 28), rimMat));
-    roll.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.03), grey));
-    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.075), new THREE.MeshBasicMaterial({ map: tex }));
-    scr.position.set(0, 0.045, -0.02); scr.rotation.y = Math.PI; roll.add(scr);
+    const sh = new THREE.Shape(); const W = 0.17, H = 0.1, R = 0.045;
+    sh.moveTo(-W + R, -H); sh.lineTo(W - R, -H); sh.quadraticCurveTo(W, -H, W, -H + R); sh.lineTo(W, H - R); sh.quadraticCurveTo(W, H, W - R, H); sh.lineTo(-W + R, H); sh.quadraticCurveTo(-W, H, -W, H - R); sh.lineTo(-W, -H + R); sh.quadraticCurveTo(-W, -H, -W + R, -H);
+    const hole = new THREE.Path(); const w2 = 0.115, h2 = 0.06;
+    hole.moveTo(-w2, -h2); hole.lineTo(w2, -h2); hole.lineTo(w2, h2); hole.lineTo(-w2, h2); hole.closePath(); sh.holes.push(hole);
+    const wGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2 });
+    const rimMat = new THREE.MeshStandardMaterial({ map: carbonTex, roughness: 0.55, metalness: 0.2 });
+    const wm = new THREE.Mesh(wGeo, rimMat); wm.position.z = -0.015; roll.add(wm);
+    // cara central con botones y pantalla
+    const faceCv = document.createElement('canvas'); faceCv.width = 256; faceCv.height = 128; const fx = faceCv.getContext('2d');
+    fx.fillStyle = '#0d0e12'; fx.fillRect(0, 0, 256, 128);
+    const cols = ['#e23030', '#ff9d00', '#2fb85a', '#2f7be2', '#d8d8dc', '#b04cd8'];
+    for (let k = 0; k < 7; k++) { fx.fillStyle = cols[k % 6]; fx.beginPath(); fx.arc(22 + (k % 2) * 28, 22 + Math.floor(k / 2) * 30, 9, 0, 7); fx.fill(); fx.beginPath(); fx.arc(234 - (k % 2) * 28, 22 + Math.floor(k / 2) * 30, 9, 0, 7); fx.fill(); }
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.23, 0.115), new THREE.MeshBasicMaterial({ map: (() => { const t = new THREE.CanvasTexture(faceCv); t.colorSpace = THREE.SRGBColorSpace; return t; })() }));
+    face.position.set(0, 0, 0.02); roll.add(face);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.05), new THREE.MeshBasicMaterial({ map: tex }));
+    scr.position.set(0, 0.022, 0.022); roll.add(scr);
     const leds = [];
     for (let i = 0; i < 10; i++) {
-      const l = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.01, 0.01), new THREE.MeshBasicMaterial({ color: 0x222222 }));
-      l.position.set(0.075 - i * 0.0167, 0.098, -0.02); l.rotation.y = Math.PI; roll.add(l); leds.push(l);
+      const l = new THREE.Mesh(new THREE.BoxGeometry(0.0085, 0.008, 0.004), new THREE.MeshBasicMaterial({ color: 0x222222 }));
+      l.position.set(-0.052 + i * 0.0115, 0.058, 0.022); roll.add(l); leds.push(l);
     }
-    g.userData = { roll, tex, cv, leds, screenCtx: cv.getContext('2d'), lastDraw: 0 };
+    g.userData = { roll, tex, tex2, cv, leds, screenCtx: cv.getContext('2d'), lastDraw: 0 };
   } else {
     add(new THREE.BoxGeometry(0.5, 0.2, 1.5), grey, 0.7, 0.95, 0);
     
@@ -303,6 +354,7 @@ export function drawDash(cockpit, st) {
   u.lastDraw = now;
   const c = u.screenCtx;
   c.fillStyle = '#05080d'; c.fillRect(0, 0, 256, 128);
+  { const fr = clamp((st.rpm - 2000) / (st.redline - 2000), 0, 1); c.fillStyle = '#1b222c'; c.fillRect(8, 6, 240, 10); c.fillStyle = fr > 0.9 ? '#4080ff' : fr > 0.7 ? '#ff3030' : '#20e060'; c.fillRect(8, 6, 240 * fr, 10); }
   c.fillStyle = '#ffd400'; c.font = 'bold 84px Arial'; c.textAlign = 'center';
   c.fillText(st.reverse ? 'R' : String(st.gear), 70, 96);
   c.fillStyle = '#fff'; c.font = 'bold 44px Arial';
@@ -316,7 +368,7 @@ export function drawDash(cockpit, st) {
     l.material.color.set(!on ? 0x222222 : i < 4 ? 0x20e060 : i < 8 ? 0xff3030 : 0x4080ff);
     if (st.limiter && (now % 160) < 80) l.material.color.set(0x4080ff);
   });
-  u.tex.needsUpdate = true;
+  u.tex.needsUpdate = true; if (u.tex2) u.tex2.needsUpdate = true;
 }
 
 /** Mapa de entorno simple (cielo/horizonte/suelo) para que la pintura y las llantas reflejen. */

@@ -7,6 +7,7 @@ import { Sound } from './audio.js';
 import { World } from './world.js';
 import { Race } from './race.js';
 import { Jobs } from './jobs.js';
+import { drawCityMap, legendHtml, MAP_BOUNDS } from './citymap.js';
 import { TRACK_DEFS } from './track.js';
 import { fmtMoney, fmtTime, fmtClock, lerp } from './util.js';
 
@@ -319,10 +320,24 @@ function loop(now) {
     }
   } catch (e) { console.error(e); window.__err = String(e && e.stack || e); }
 }
+function mapMenu() {
+  UI.panel(`<h2>🗺 Mapa de la ciudad</h2><canvas id="mapc" width="640" height="560" style="display:block;margin:0 auto;max-width:100%;max-height:58vh;border-radius:10px"></canvas><p class="small" style="margin:6px 0">${legendHtml(G.world)} · 🟡 tú · 📦 entrega</p><button class="btn primary" data-act="x">Cerrar</button>`, () => UI.close(), 'wide');
+  const cv = $('mapc'), w = G.world, pp = w.playerPos();
+  const bw = MAP_BOUNDS.x1 - MAP_BOUNDS.x0, bh = MAP_BOUNDS.z1 - MAP_BOUNDS.z0;
+  const span = Math.max(bw, bh * cv.width / cv.height);
+  const draw = () => { if (!UI.open || !$('mapc')) return; drawCityMap(cv.getContext('2d'), cv.width, cv.height, { cx: (MAP_BOUNDS.x0 + MAP_BOUNDS.x1) / 2, cz: (MAP_BOUNDS.z0 + MAP_BOUNDS.z1) / 2, span }, w, { labels: true }); requestAnimationFrame(draw); };
+  void pp; draw();
+}
 function cityFrame(dt) {
   const w = G.world;
   if (Input.take('pause')) { if (UI.open) UI.close(); else pauseMenu(); }
   if (Input.take('phone') && !UI.open) phoneMenu();
+  if (Input.take('map') && !UI.open && w.where === 'city') mapMenu();
+  const cmEl = $('citymap'); cmEl.classList.toggle('hidden', w.where !== 'city');
+  if (w.where === 'city') {
+    G.mapT = (G.mapT || 0) + dt;
+    if (G.mapT > 0.1 && !UI.open) { G.mapT = 0; const pp = w.playerPos(); drawCityMap(cmEl.getContext('2d'), cmEl.width, cmEl.height, { cx: pp.x, cz: pp.z, span: 320 }, w); }
+  }
   if (!UI.open) {
     w.update(dt);
     if (w.where === 'city') { S.minutes += dt * 1.6; G.saveT += dt; w.setTime(S.minutes); }

@@ -64,3 +64,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:4px 6px;b
 @media (max-height:420px){.panel{padding:10px 14px}.big-title{font-size:26px}.btn{padding:9px 12px;margin-top:6px}}
 
 .race-only{display:none}body.inrace .race-only{display:block}body.inrace .city-only{display:none!important}
+
+#minimap{right:8px;top:58px;opacity:.95}#citymap{position:absolute;left:10px;top:58px;border-radius:10px;border:2px solid rgba(255,255,255,.35);background:#16201a;opacity:.92;width:120px;height:120px}
+#minimap{left:8px;right:auto;top:92px;width:124px;height:104px}
+.panel.wide{max-width:min(900px,98vw)}.lg{font-size:12px;white-space:nowrap}.small{font-size:12px;opacity:.85}

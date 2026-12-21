@@ -36,7 +36,7 @@ function curveAt(curve, x) {
 
 export const ASSIST_PRESETS = {
   facil: { abs: true, tc: 3, auto: true, stab: 1.0, steerAssist: 1.0 },
-  normal: { abs: true, tc: 2, auto: true, stab: 0.5, steerAssist: 0.6 },
+  normal: { abs: true, tc: 1, auto: true, stab: 0, steerAssist: 0 },
   pro: { abs: true, tc: 1, auto: false, stab: 0.0, steerAssist: 0.0 },
 };
 
@@ -127,9 +127,9 @@ export class CarPhys {
     const dMax = this.steerLimit(speed) * (this.reverse ? 0.7 : 1);
     let dTarget = clamp(inp.steer || 0, -1, 1) * dMax;
     // corrección automática del volante: contravolante suave cuando el auto se cruza
-    if (!inp.noCorr && !this.reverse && this.vx > 6) {
+    if (!inp.noCorr && this.assists.stab > 0 && !this.reverse && this.vx > 6) {
       const bt = Math.atan2(this.vy, Math.max(this.vx, 0.6));
-      const kC = 0.8 + 0.8 * this.assists.stab;
+      const kC = 1.6 * this.assists.stab;
       const ov = Math.max(0, Math.abs(bt) - 0.045);
       dTarget += clamp(Math.sign(bt) * ov * kC * 1.6, -0.16, 0.16) * Math.min(1, this.vx / 18);
     }
@@ -251,7 +251,7 @@ export class CarPhys {
     let Mz = s.a * (FyF * cd_ + FxFc * sd_) - s.b * FyR;
     // ayuda de estabilidad: contragiro cuando el auto se cruza
     const beta = Math.atan2(this.vy, vxs);
-    Mz -= this.r * 2200 * (s.Iz / 2500) * Math.min(1, speed / 18); // amortiguación de guiñada
+    Mz -= this.r * 900 * (s.Iz / 2500) * Math.min(1, speed / 18); // amortiguación física de guiñada (sin ayuda)
     if (this.assists.stab > 0 && speed > 5) {
       const thresh = 0.09;
       const over = Math.abs(beta) - thresh;

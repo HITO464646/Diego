@@ -7,6 +7,7 @@ import { S } from './career.js';
 import { clamp, lerp, rng, smoothstep, wrapAngle } from './util.js';
 
 const PITCH = 100, SLAB = 42, INNER = 37.5, NB = 3; // bloques -3..3
+export const CITY = { PITCH, SLAB, NB };
 
 function tex(w, h, draw, rep = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
@@ -53,7 +54,7 @@ export class World {
     this.wp = null; this.R = rng(1234);
     this._buildCity();
     this._buildHome();
-    this.carPhys = new CarPhys(CAR_SPECS.hatch, { assists: { abs: true, tc: 2, auto: true, stab: 1, steerAssist: 1 }, fuel: 40 });
+    this.carPhys = new CarPhys(CAR_SPECS.hatch, { assists: { abs: true, tc: 1, auto: true, stab: 0, steerAssist: 0 }, fuel: 40 });
     this.car = buildCar({ type: 'hatch', color: '#e8d34a', accent: '#222' });
     buildCockpit(this.car); this.car.cockpit.visible = false;
     this.city.add(this.car.group);
