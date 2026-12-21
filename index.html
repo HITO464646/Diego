@@ -138,6 +138,16 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:4px 6px;b
 <div id="overlay" class="hidden"></div>
 <div id="fade"></div>
 <div id="rotate" class="hidden"><div>📱↻<br>Gira el teléfono<br><small>Este juego se juega en horizontal</small></div></div>
+<div id="bootmsg" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;background:#05070b;color:#fff;font:16px system-ui,sans-serif">Cargando GT3 Career…</div>
+<script>
+(function(){var m=document.getElementById('bootmsg');
+function show(t){m.style.display='flex';m.innerHTML='<div><b>Error al iniciar</b><br><br><span style="font-size:13px;color:#fc8">'+String(t).replace(/</g,'&lt;')+'</span><br><br><span style="font-size:13px">Mandame una captura de esto.</span></div>';}
+window.addEventListener('error',function(e){show((e.message||'error')+' '+(e.filename||'')+':'+(e.lineno||''));});
+window.addEventListener('unhandledrejection',function(e){show(e.reason&&e.reason.stack||e.reason);});
+window.__bootOk=function(){m.style.display='none';};
+setTimeout(function(){if(!window.__booted)show('El juego no arrancó en 8 s. Navegador: '+navigator.userAgent);},8000);
+})();
+</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

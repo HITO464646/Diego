@@ -345,3 +345,4 @@ function cityFrame(dt) {
 // Pausar al ocultar la pestaña
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'race' && G.race && !G.race.done && !UI.open) pauseMenu(); });
 Object.assign(G, { startRace, enterCity, simMenu, weekendMenu, phoneMenu, S, Input });
+window.__booted = true; if (window.__bootOk) window.__bootOk();
