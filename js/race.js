@@ -124,7 +124,7 @@ export class Race {
     const p = this.player;
     p.model.cockpit.visible = m === 'cockpit';
     p.model.cockpit.userData.roll && (p.model.cockpit.userData.roll.visible = true);
-    p.model.bodyMesh.visible = m !== 'cockpit' || true;
+    p.model.bodyMesh.visible = m !== 'cockpit';
     p.model.cabinMesh.visible = m !== 'cockpit';
   }
   cycleCamera() { const o = ['cockpit', 'hood', 'chase']; this.setCamera(o[(o.indexOf(this.camMode) + 1) % o.length]); }
