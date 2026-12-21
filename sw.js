@@ -1,5 +1,5 @@
 // Service worker: cachea el juego para jugar sin conexión.
-const CACHE = 'gt3career-v8';
+const CACHE = 'gt3career-v9';
 const FILES = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/main.js', 'js/util.js', 'js/career.js', 'js/audio.js', 'js/input.js', 'js/ui.js', 'js/track.js', 'js/trackview.js', 'js/carphys.js', 'js/carmodel.js', 'js/ai.js', 'js/race.js', 'js/world.js', 'js/jobs.js',
   'js/vendor/three.module.js', 'js/vendor/three.core.js'];

@@ -95,7 +95,7 @@ export function buildCar(opts = {}) {
       { x: -1.25, w: 0.78, yb: 0.96, yt: 0.99 }, { x: -0.95, w: 0.8, yb: 0.95, yt: 1.14 }, { x: -0.5, w: 0.8, yb: 0.94, yt: 1.24 },
       { x: 0.0, w: 0.8, yb: 0.92, yt: 1.27 }, { x: 0.35, w: 0.8, yb: 0.9, yt: 1.24 }, { x: 0.75, w: 0.78, yb: 0.88, yt: 1.1 }, { x: 1.05, w: 0.74, yb: 0.86, yt: 0.9 },
     ];
-    wheelX = [1.48, -1.22]; trackHalf = 0.86; wheelR = 0.335; eye = new THREE.Vector3(0.12, 1.08, -0.38); length = 4.6;
+    wheelX = [1.48, -1.22]; trackHalf = 0.86; wheelR = 0.335; eye = new THREE.Vector3(0.12, 1.17, -0.38); length = 4.6;
   } else {
     lowerSt = [
       { x: -1.95, w: 0.78, yb: 0.3, yt: 0.95 }, { x: -1.8, w: 0.84, yb: 0.24, yt: 1.0 }, { x: -1.0, w: 0.86, yb: 0.22, yt: 0.98 },
@@ -105,7 +105,7 @@ export function buildCar(opts = {}) {
       { x: -1.75, w: 0.74, yb: 0.95, yt: 1.2 }, { x: -1.4, w: 0.76, yb: 0.93, yt: 1.44 }, { x: -0.3, w: 0.77, yb: 0.92, yt: 1.48 },
       { x: 0.4, w: 0.77, yb: 0.9, yt: 1.46 }, { x: 0.95, w: 0.74, yb: 0.86, yt: 1.2 }, { x: 1.25, w: 0.7, yb: 0.84, yt: 0.9 },
     ];
-    wheelX = [1.2, -1.15]; trackHalf = 0.76; wheelR = 0.3; eye = new THREE.Vector3(0.0, 1.22, -0.32); length = 3.95;
+    wheelX = [1.2, -1.15]; trackHalf = 0.76; wheelR = 0.3; eye = new THREE.Vector3(0.0, 1.3, -0.32); length = 3.95;
   }
 
   const bodyColor = (x, y, z, ny) => {
@@ -280,20 +280,15 @@ export function buildCockpit(car) {
       mesh.position.copy(a).addScaledVector(d, 0.5); mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); g.add(mesh); return mesh;
     };
     // tablero de carbono con visera sobre el cuadro
-    add(new THREE.BoxGeometry(0.46, 0.12, 1.7), carbon, 0.9, 0.85, 0);
-    add(new THREE.BoxGeometry(0.3, 0.03, 1.66), carbon, 0.78, 0.915, 0, 0, 0, 0.1);
-    // capó visible (pintura del auto) con franja de color de acento
-    const paint = new THREE.MeshStandardMaterial({ color: car.color, roughness: 0.3, metalness: 0.4 });
-    const hood = add(new THREE.BoxGeometry(1.25, 0.05, 1.62), paint, 1.7, 0.99, 0, 0, 0, -0.12);
-    add(new THREE.BoxGeometry(1.2, 0.052, 0.12), new THREE.MeshStandardMaterial({ color: car.accent, roughness: 0.4 }), 1.7, 0.995, 0, 0, 0, -0.12);
-    for (const sd of [-1, 1]) add(new THREE.BoxGeometry(1.2, 0.07, 0.3), paint, 1.6, 0.9, sd * 0.86, 0, 0, -0.1);
-    void hood;
+    add(new THREE.BoxGeometry(0.46, 0.12, 1.7), carbon, 0.9, 0.76, 0);
+    add(new THREE.BoxGeometry(0.3, 0.03, 1.66), carbon, 0.78, 0.825, 0, 0, 0, 0.1);
+    // sin capó: la pista se ve completa
     // pantalla del tablero (comparte textura con el volante)
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     const tex2 = new THREE.CanvasTexture(cv); tex2.colorSpace = THREE.SRGBColorSpace;
-    const dashBezel = add(new THREE.PlaneGeometry(0.29, 0.155), new THREE.MeshBasicMaterial({ color: 0x050506 }), 0.752, 0.985, -0.66);
-    const dashScr = add(new THREE.PlaneGeometry(0.27, 0.135), new THREE.MeshBasicMaterial({ map: tex2 }), 0.748, 0.985, -0.66);
+    const dashBezel = add(new THREE.PlaneGeometry(0.29, 0.155), new THREE.MeshBasicMaterial({ color: 0x050506 }), 0.752, 0.9, -0.66);
+    const dashScr = add(new THREE.PlaneGeometry(0.27, 0.135), new THREE.MeshBasicMaterial({ map: tex2 }), 0.748, 0.9, -0.66);
     faceDriver(dashBezel); faceDriver(dashScr);
     // tablet central (como la de la foto)
     // consola central con teclado de botones
@@ -303,10 +298,10 @@ export function buildCockpit(car) {
     for (let q = 0; q < 4; q++) { px.fillStyle = ['#e23030', '#ff9d00', '#2fb85a', '#2f7be2'][q]; px.beginPath(); px.arc(22 + q * 29, 150, 9, 0, 7); px.fill(); }
     px.fillStyle = '#3a3c44'; px.fillRect(10, 172, 108, 10);
     const padTex = new THREE.CanvasTexture(padCv); padTex.colorSpace = THREE.SRGBColorSpace;
-    const pad = add(new THREE.PlaneGeometry(0.15, 0.22), new THREE.MeshBasicMaterial({ map: padTex }), 0.58, 0.8, 0.3); faceDriver(pad);
-    add(new THREE.BoxGeometry(0.4, 0.3, 0.2), carbon, 0.45, 0.62, 0.3); // túnel
+    const pad = add(new THREE.PlaneGeometry(0.15, 0.22), new THREE.MeshBasicMaterial({ map: padTex }), 0.58, 0.72, 0.3); faceDriver(pad);
+    add(new THREE.BoxGeometry(0.4, 0.3, 0.2), carbon, 0.45, 0.5, 0.3); // túnel
     // tubos de ventilación
-    for (const zz of [-0.1, 0.5]) { const v = tube(0.8, 0.96, zz, 0.62, 0.99, zz, 0.036, steel); void v; }
+    for (const zz of [-0.1, 0.5]) { const v = tube(0.8, 0.88, zz, 0.62, 0.9, zz, 0.03, steel); void v; }
     // jaula antivuelco
     tube(0.72, 0.9, 0.95, 0.2, 1.4, 0.92, 0.015); tube(0.72, 0.9, -0.95, 0.2, 1.4, -0.92, 0.015);
     tube(0.2, 1.4, -0.88, 0.2, 1.4, 0.88, 0.02); tube(-0.5, 1.36, -0.9, -0.5, 1.36, 0.9, 0.02);
@@ -319,11 +314,11 @@ export function buildCockpit(car) {
     add(new THREE.BoxGeometry(0.14, 0.55, 0.5), new THREE.MeshStandardMaterial({ color: 0x14151a, roughness: 0.95 }), -0.42, 0.74, -0.38);    // respaldo propio
     // volante GT (rectangular con empuñaduras)
     const pivot = new THREE.Object3D();
-    pivot.position.set(0.5, 0.95, eye.z);
+    pivot.position.set(0.5, 0.88, eye.z);
     const axis = new THREE.Vector3(-0.94, 0.34, 0).normalize();
     { const zA = axis.clone(), xA = new THREE.Vector3(0, 1, 0).cross(zA).normalize(), yA = zA.clone().cross(xA); pivot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xA, yA, zA)); }
     g.add(pivot);
-    const roll = new THREE.Object3D(); roll.scale.setScalar(0.85);
+    const roll = new THREE.Object3D(); roll.scale.setScalar(0.8);
     pivot.add(roll);
     const sh = new THREE.Shape(); const W = 0.17, H = 0.1, R = 0.045;
     sh.moveTo(-W + R, -H); sh.lineTo(W - R, -H); sh.quadraticCurveTo(W, -H, W, -H + R); sh.lineTo(W, H - R); sh.quadraticCurveTo(W, H, W - R, H); sh.lineTo(-W + R, H); sh.quadraticCurveTo(-W, H, -W, H - R); sh.lineTo(-W, -H + R); sh.quadraticCurveTo(-W, -H, -W + R, -H);
@@ -354,20 +349,20 @@ export function buildCockpit(car) {
     { const pl = new THREE.PointLight(0xffffff, 1.0, 4, 1.5); pl.position.set(0.3, 1.4, -0.2); g.add(pl); }
     const driver = new THREE.Vector3(eye.x, eye.y, eye.z);
     const faceDriver = (m) => { m.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(driver, m.position, new THREE.Vector3(0, 1, 0))); };
-    add(new THREE.BoxGeometry(0.5, 0.2, 1.74), plastic, 0.85, 0.9, 0);
-    add(new THREE.BoxGeometry(0.34, 0.03, 1.7), darkP, 0.76, 1.0, 0, 0, 0, 0.1);
+    add(new THREE.BoxGeometry(0.5, 0.2, 1.74), plastic, 0.85, 0.8, 0);
+    add(new THREE.BoxGeometry(0.34, 0.03, 1.7), darkP, 0.76, 0.9, 0, 0, 0, 0.1);
     const paint = new THREE.MeshStandardMaterial({ color: car.color, roughness: 0.35, metalness: 0.3 });
-    add(new THREE.BoxGeometry(1.1, 0.05, 1.5), paint, 1.7, 1.0, 0, 0, 0, -0.13);
+    
     // cuadro de instrumentos detrás del volante
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-    const frame = add(new THREE.PlaneGeometry(0.34, 0.17), new THREE.MeshBasicMaterial({ color: 0x08090b }), 0.72, 1.07, eye.z); faceDriver(frame);
-    const scr = add(new THREE.PlaneGeometry(0.31, 0.145), new THREE.MeshBasicMaterial({ map: tex }), 0.715, 1.07, eye.z); faceDriver(scr);
+    const frame = add(new THREE.PlaneGeometry(0.34, 0.17), new THREE.MeshBasicMaterial({ color: 0x08090b }), 0.72, 0.98, eye.z); faceDriver(frame);
+    const scr = add(new THREE.PlaneGeometry(0.31, 0.145), new THREE.MeshBasicMaterial({ map: tex }), 0.715, 0.98, eye.z); faceDriver(scr);
     // pilares y piso
     add(new THREE.BoxGeometry(0.07, 0.55, 0.07), darkP, 0.85, 1.15, -0.8, 0, 0, -0.75); add(new THREE.BoxGeometry(0.07, 0.55, 0.07), darkP, 0.85, 1.15, 0.8, 0, 0, -0.75);
     add(new THREE.PlaneGeometry(2.0, 1.7), darkP, 0.0, 0.45, 0).rotation.x = Math.PI / 2;
     add(new THREE.PlaneGeometry(1.6, 0.6), plastic, 0.1, 0.8, -0.86); add(new THREE.PlaneGeometry(1.6, 0.6), plastic, 0.1, 0.8, 0.86);
-    const pivot = new THREE.Object3D(); pivot.position.set(0.46, 1.03, eye.z);
+    const pivot = new THREE.Object3D(); pivot.position.set(0.46, 0.95, eye.z);
     { const zA = new THREE.Vector3(-0.85, 0.5, 0).normalize(), xA = new THREE.Vector3(0, 1, 0).cross(zA).normalize(), yA = zA.clone().cross(xA); pivot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xA, yA, zA)); }
     g.add(pivot);
     const roll = new THREE.Object3D(); pivot.add(roll);
